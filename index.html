@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Gong Inbound Agent – POC</title>
+<style>
+  :root {
+    --bg: #0a0d12;
+    --surface: #13181f;
+    --surface2: #1c2330;
+    --border: #2a3244;
+    --teal: #00c2a8;
+    --teal-dim: #00a38d;
+    --purple: #7c5cfc;
+    --text: #e8ecf0;
+    --muted: #7a8699;
+    --red: #ff5c5c;
+    --green: #3dd68c;
+    --yellow: #f5a623;
+    --radius: 12px;
+    --chat-radius: 18px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ─── NAV ─── */
+  nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 48px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .logo { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+  .logo-icon {
+    width: 34px; height: 34px; background: var(--teal);
+    border-radius: 8px; display: flex; align-items: center; justify-content: center;
+    font-size: 18px; font-weight: 900; color: var(--bg);
+  }
+  .nav-badge {
+    background: rgba(0,194,168,0.12); border: 1px solid rgba(0,194,168,0.3);
+    color: var(--teal); font-size: 11px; font-weight: 600;
+    padding: 3px 10px; border-radius: 20px; letter-spacing: 0.5px;
+  }
+
+  /* ─── HERO ─── */
+  .hero {
+    text-align: center;
+    padding: 80px 24px 60px;
+  }
+  .hero-eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: rgba(124,92,252,0.1); border: 1px solid rgba(124,92,252,0.3);
+    color: var(--purple); font-size: 12px; font-weight: 600;
+    padding: 6px 14px; border-radius: 20px; margin-bottom: 24px; letter-spacing: 0.5px;
+  }
+  .hero h1 { font-size: clamp(36px, 6vw, 64px); font-weight: 800; line-height: 1.1; letter-spacing: -1.5px; margin-bottom: 18px; }
+  .hero h1 span { color: var(--teal); }
+  .hero p { color: var(--muted); font-size: 18px; max-width: 540px; margin: 0 auto 48px; line-height: 1.6; }
+
+  /* ─── FLOW CARDS ─── */
+  .flow-cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 0 24px 80px;
+  }
+  @media (max-width: 640px) { .flow-cards { grid-template-columns: 1fr; } }
+  .flow-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 32px;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.2s, transform 0.15s, box-shadow 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .flow-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 3px;
+  }
+  .flow-card.demo::before { background: linear-gradient(90deg, var(--teal), var(--purple)); }
+  .flow-card.purchase::before { background: linear-gradient(90deg, var(--purple), #e040fb); }
+  .flow-card:hover { border-color: var(--teal); transform: translateY(-3px); box-shadow: 0 16px 40px rgba(0,0,0,0.4); }
+  .flow-card-icon { font-size: 36px; margin-bottom: 16px; }
+  .flow-card h2 { font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+  .flow-card p { color: var(--muted); font-size: 14px; line-height: 1.6; margin-bottom: 24px; }
+  .flow-card-steps { display: flex; flex-direction: column; gap: 8px; }
+  .step-pill {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--surface2); border-radius: 8px; padding: 8px 12px; font-size: 13px;
+  }
+  .step-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--teal); flex-shrink: 0; }
+  .flow-card.purchase .step-dot { background: var(--purple); }
+  .flow-card-cta {
+    margin-top: 24px; display: flex; align-items: center; gap: 8px;
+    color: var(--teal); font-size: 14px; font-weight: 600;
+  }
+  .flow-card.purchase .flow-card-cta { color: var(--purple); }
+
+  /* ─── MODAL OVERLAY ─── */
+  .modal-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(5,8,13,0.85);
+    backdrop-filter: blur(8px);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .modal-overlay.active { display: flex; }
+
+  /* ─── BROWSER CHROME ─── */
+  .browser {
+    width: 100%; max-width: 900px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 40px 100px rgba(0,0,0,0.7);
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+  }
+  .browser-bar {
+    background: var(--surface2);
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .browser-dots { display: flex; gap: 6px; }
+  .browser-dot { width: 12px; height: 12px; border-radius: 50%; }
+  .browser-dot.red { background: #ff5f57; }
+  .browser-dot.yellow { background: #febc2e; }
+  .browser-dot.green { background: #28c840; }
+  .browser-url {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 12px;
+    font-size: 12px;
+    color: var(--muted);
+    font-family: monospace;
+  }
+  .browser-close {
+    background: none; border: none; color: var(--muted);
+    cursor: pointer; font-size: 20px; padding: 0 4px;
+    transition: color 0.15s;
+  }
+  .browser-close:hover { color: var(--text); }
+
+  /* ─── BROWSER CONTENT ─── */
+  .browser-content {
+    overflow-y: auto;
+    flex: 1;
+    position: relative;
+  }
+
+  /* ─── SCREEN ─── */
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  /* ─── GONG LANDING PAGE STYLE ─── */
+  .page {
+    background: var(--bg);
+    min-height: 500px;
+    padding: 48px;
+    position: relative;
+  }
+  .page-nav {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 64px;
+  }
+  .page-logo { font-size: 20px; font-weight: 800; color: var(--text); }
+  .page-logo span { color: var(--teal); }
+  .page-hero { max-width: 560px; margin-bottom: 48px; }
+  .page-hero h2 { font-size: 42px; font-weight: 800; line-height: 1.1; margin-bottom: 16px; letter-spacing: -1px; }
+  .page-hero p { color: var(--muted); font-size: 16px; line-height: 1.6; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 12px 24px; border-radius: 8px; font-size: 14px; font-weight: 600;
+    cursor: pointer; border: none; transition: all 0.15s;
+  }
+  .btn-primary { background: var(--teal); color: var(--bg); }
+  .btn-primary:hover { background: var(--teal-dim); transform: translateY(-1px); }
+  .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-secondary:hover { border-color: var(--teal); }
+  .btn-purple { background: var(--purple); color: #fff; }
+  .btn-purple:hover { background: #6a4de0; transform: translateY(-1px); }
+
+  /* ─── CHAT BUBBLE ─── */
+  .chat-bubble {
+    position: absolute;
+    bottom: 24px; right: 24px;
+    width: 380px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--chat-radius);
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    overflow: hidden;
+    animation: slideUp 0.3s ease;
+  }
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .chat-header {
+    background: linear-gradient(135deg, var(--teal), var(--purple));
+    padding: 14px 16px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .chat-avatar {
+    width: 36px; height: 36px; background: rgba(255,255,255,0.2);
+    border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+  .chat-header-text h4 { font-size: 14px; font-weight: 700; }
+  .chat-header-text p { font-size: 11px; opacity: 0.8; }
+  .chat-status-dot {
+    width: 8px; height: 8px; background: var(--green);
+    border-radius: 50%; margin-left: auto; box-shadow: 0 0 6px var(--green);
+  }
+  .chat-messages {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 160px;
+  }
+  .chat-msg {
+    max-width: 85%;
+    padding: 10px 14px;
+    border-radius: var(--chat-radius);
+    font-size: 13px;
+    line-height: 1.5;
+    animation: fadeMsg 0.25s ease;
+  }
+  @keyframes fadeMsg {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .chat-msg.agent {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-bottom-left-radius: 4px;
+    align-self: flex-start;
+  }
+  .chat-msg.user {
+    background: var(--teal);
+    color: var(--bg);
+    border-bottom-right-radius: 4px;
+    align-self: flex-end;
+  }
+  .chat-typing {
+    display: flex; gap: 4px; align-items: center; padding: 12px 14px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--chat-radius); border-bottom-left-radius: 4px;
+    width: fit-content;
+  }
+  .typing-dot {
+    width: 6px; height: 6px; background: var(--muted); border-radius: 50%;
+    animation: bounce 1.2s infinite;
+  }
+  .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+  .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes bounce {
+    0%,60%,100% { transform: translateY(0); }
+    30% { transform: translateY(-5px); }
+  }
+  .chat-options {
+    padding: 0 16px 12px;
+    display: flex; flex-wrap: wrap; gap: 8px;
+  }
+  .chat-option {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--teal);
+    padding: 7px 14px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .chat-option:hover { background: var(--teal); color: var(--bg); border-color: var(--teal); }
+  .chat-input-row {
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+    display: flex; gap: 8px;
+  }
+  .chat-input {
+    flex: 1; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 20px; padding: 8px 14px; font-size: 13px; color: var(--text);
+    outline: none;
+  }
+  .chat-input:focus { border-color: var(--teal); }
+  .chat-send {
+    width: 34px; height: 34px; background: var(--teal); border: none;
+    border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    color: var(--bg); font-size: 16px; transition: background 0.15s;
+  }
+  .chat-send:hover { background: var(--teal-dim); }
+
+  /* ─── ROUTE SPLIT SCREEN ─── */
+  .route-split {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 0; min-height: 500px;
+  }
+  .route-panel {
+    padding: 48px 40px;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 16px;
+  }
+  .route-panel.left { border-right: 1px solid var(--border); }
+  .route-tag {
+    font-size: 11px; font-weight: 700; letter-spacing: 1px;
+    padding: 4px 10px; border-radius: 20px;
+  }
+  .route-tag.normal { background: rgba(245,166,35,0.15); color: var(--yellow); }
+  .route-tag.agent { background: rgba(0,194,168,0.15); color: var(--teal); }
+  .route-panel h3 { font-size: 22px; font-weight: 700; }
+  .route-panel p { color: var(--muted); font-size: 14px; line-height: 1.6; }
+  .route-list { list-style: none; display: flex; flex-direction: column; gap: 10px; width: 100%; }
+  .route-list li {
+    display: flex; align-items: flex-start; gap: 10px;
+    background: var(--surface2); padding: 10px 14px; border-radius: 8px; font-size: 13px;
+  }
+  .route-list li .icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+
+  /* ─── PURCHASE PAGE ─── */
+  .purchase-page { background: var(--bg); min-height: 500px; padding: 48px; }
+  .domain-check {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    max-width: 480px;
+    margin: 32px auto;
+  }
+  .domain-check h3 { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+  .domain-check p { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+  .domain-input-row { display: flex; gap: 10px; }
+  .domain-input {
+    flex: 1; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 14px; font-size: 14px; color: var(--text); outline: none;
+  }
+  .domain-input:focus { border-color: var(--teal); }
+
+  /* ─── PRICING CARDS ─── */
+  .pricing-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin: 24px 0;
+  }
+  .pricing-card {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 24px;
+    text-align: center; transition: border-color 0.2s;
+  }
+  .pricing-card.selected { border-color: var(--teal); }
+  .pricing-card h4 { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+  .pricing-card .price { font-size: 32px; font-weight: 800; color: var(--teal); }
+  .pricing-card .price span { font-size: 14px; color: var(--muted); font-weight: 400; }
+  .pricing-card p { color: var(--muted); font-size: 12px; margin-top: 8px; }
+
+  /* ─── SUCCESS ─── */
+  .success-screen {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 500px; text-align: center; padding: 48px;
+    background: var(--bg);
+  }
+  .success-icon {
+    width: 80px; height: 80px;
+    background: rgba(61,214,140,0.1);
+    border: 2px solid var(--green);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 40px;
+    margin-bottom: 24px;
+    animation: popIn 0.4s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  @keyframes popIn {
+    from { transform: scale(0); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  .success-screen h2 { font-size: 32px; font-weight: 800; margin-bottom: 12px; }
+  .success-screen p { color: var(--muted); font-size: 16px; max-width: 440px; margin: 0 auto 32px; line-height: 1.6; }
+  .success-detail {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 20px 28px; text-align: left; min-width: 300px; margin-bottom: 28px;
+  }
+  .detail-row { display: flex; justify-content: space-between; padding: 8px 0; font-size: 14px; border-bottom: 1px solid var(--border); }
+  .detail-row:last-child { border-bottom: none; }
+  .detail-row .label { color: var(--muted); }
+  .detail-row .value { font-weight: 600; color: var(--teal); }
+
+  /* ─── PROGRESS BAR ─── */
+  .progress-bar {
+    height: 3px; background: var(--border);
+    position: relative; overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%; background: linear-gradient(90deg, var(--teal), var(--purple));
+    transition: width 0.4s ease;
+  }
+
+  /* ─── INFO CARDS ─── */
+  .info-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 32px 0; }
+  .info-card {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px;
+  }
+  .info-card .iicon { font-size: 24px; margin-bottom: 10px; }
+  .info-card h4 { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+  .info-card p { font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+  /* ─── STEP INDICATOR ─── */
+  .step-indicator {
+    display: flex; align-items: center; gap: 0;
+    margin-bottom: 32px;
+  }
+  .step-item {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12px; font-weight: 600; color: var(--muted);
+  }
+  .step-item.active { color: var(--teal); }
+  .step-item.done { color: var(--green); }
+  .step-num {
+    width: 24px; height: 24px; border-radius: 50%;
+    background: var(--border); display: flex; align-items: center; justify-content: center;
+    font-size: 11px;
+  }
+  .step-item.active .step-num { background: var(--teal); color: var(--bg); }
+  .step-item.done .step-num { background: var(--green); color: var(--bg); }
+  .step-connector { width: 32px; height: 1px; background: var(--border); margin: 0 4px; }
+  .step-connector.done { background: var(--green); }
+
+  /* ─── FLOW LABEL ─── */
+  .flow-label {
+    position: absolute; top: 16px; left: 16px;
+    background: rgba(10,13,18,0.8); border: 1px solid var(--border);
+    border-radius: 20px; padding: 4px 12px; font-size: 11px; font-weight: 600; color: var(--muted);
+  }
+
+  /* ─── UTILITIES ─── */
+  .hidden { display: none !important; }
+  .mt-16 { margin-top: 16px; }
+  .mt-24 { margin-top: 24px; }
+  .flex-gap { display: flex; gap: 12px; }
+  .tag-new {
+    background: rgba(0,194,168,0.1); border: 1px solid rgba(0,194,168,0.25);
+    color: var(--teal); font-size: 10px; font-weight: 700; padding: 2px 8px;
+    border-radius: 10px; vertical-align: middle; margin-left: 6px; letter-spacing: 0.5px;
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══════════ MAIN LANDING ═══════════ -->
+<nav>
+  <div class="logo">
+    <div class="logo-icon">g</div>
+    gong
+  </div>
+  <div class="nav-badge">⚡ Inbound Agent POC</div>
+</nav>
+
+<div class="hero">
+  <div class="hero-eyebrow">🤖 AI-Powered Inbound Experience</div>
+  <h1>Meet the <span>Inbound Agent</span></h1>
+  <p>An AI-powered chat that qualifies, routes, and converts visitors in real time — replacing static forms with intelligent conversations.</p>
+</div>
+
+<div class="flow-cards">
+  <div class="flow-card demo" onclick="openFlow('demo')">
+    <div class="flow-card-icon">📅</div>
+    <h2>Book a Demo Flow</h2>
+    <p>A visitor wants to learn more. The agent qualifies them, schedules a meeting, and enrolls them into the right sequence.</p>
+    <div class="flow-card-steps">
+      <div class="step-pill"><div class="step-dot"></div>Qualify with prelim questions</div>
+      <div class="step-pill"><div class="step-dot"></div>Route: MQL queue or instant schedule</div>
+      <div class="step-pill"><div class="step-dot"></div>Offer self-guided demo link</div>
+      <div class="step-pill"><div class="step-dot"></div>Auto-enroll into engage sequence</div>
+    </div>
+    <div class="flow-card-cta">Try this flow →</div>
+  </div>
+
+  <div class="flow-card purchase" onclick="openFlow('purchase')">
+    <div class="flow-card-icon">💳</div>
+    <h2>Direct Purchase Flow</h2>
+    <p>A small-team buyer is ready to purchase now. The agent verifies eligibility, presents pricing, and closes the deal in-chat.</p>
+    <div class="flow-card-steps">
+      <div class="step-dot" style="display:none"></div>
+      <div class="step-pill"><div class="step-dot" style="background:var(--purple)"></div>Domain & customer check</div>
+      <div class="step-pill"><div class="step-dot" style="background:var(--purple)"></div>Verify FTE count (0–30)</div>
+      <div class="step-pill"><div class="step-dot" style="background:var(--purple)"></div>Configure & price in real time</div>
+      <div class="step-pill"><div class="step-dot" style="background:var(--purple)"></div>Collect payment, activate Gong</div>
+    </div>
+    <div class="flow-card-cta" style="color:var(--purple)">Try this flow →</div>
+  </div>
+</div>
+
+<!-- ═══════════ DEMO FLOW MODAL ═══════════ -->
+<div class="modal-overlay" id="demoModal">
+  <div class="browser">
+    <div class="browser-bar">
+      <div class="browser-dots">
+        <div class="browser-dot red"></div>
+        <div class="browser-dot yellow"></div>
+        <div class="browser-dot green"></div>
+      </div>
+      <div class="browser-url" id="demoUrl">gong.io/demo</div>
+      <button class="browser-close" onclick="closeFlow('demo')">✕</button>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="demoProgress" style="width:10%"></div></div>
+    <div class="browser-content">
+
+      <!-- Screen 0: Book a Demo landing -->
+      <div class="screen active" id="demo-0">
+        <div class="flow-label">Flow: Book a Demo</div>
+        <div class="page">
+          <div class="page-nav">
+            <div class="page-logo">g<span>ong</span></div>
+            <div class="flex-gap">
+              <button class="btn btn-secondary" style="font-size:13px;padding:8px 16px;">Products</button>
+              <button class="btn btn-secondary" style="font-size:13px;padding:8px 16px;">Customers</button>
+              <button class="btn btn-primary" style="font-size:13px;padding:8px 16px;">Book a Demo</button>
+            </div>
+          </div>
+          <div class="page-hero">
+            <h2>See Gong in action. <br/>Book your demo.</h2>
+            <p style="margin-top:12px">Revenue teams use Gong to understand conversations, coach reps, and close more deals.</p>
+          </div>
+          <div class="info-grid">
+            <div class="info-card">
+              <div class="iicon">🎯</div>
+              <h4>Conversation Intelligence</h4>
+              <p>Capture every call, email, and meeting automatically.</p>
+            </div>
+            <div class="info-card">
+              <div class="iicon">📊</div>
+              <h4>Deal Intelligence</h4>
+              <p>Know which deals are at risk before it's too late.</p>
+            </div>
+            <div class="info-card">
+              <div class="iicon">🤖</div>
+              <h4>Gong Engage</h4>
+              <p>AI-powered sequences that personalize at scale.</p>
+            </div>
+          </div>
+
+          <!-- Chat bubble appears after 1.2s -->
+          <div class="chat-bubble" id="chatDemo">
+            <div class="chat-header">
+              <div class="chat-avatar">🤖</div>
+              <div class="chat-header-text">
+                <h4>Aria · Gong AI</h4>
+                <p>Typically replies instantly</p>
+              </div>
+              <div class="chat-status-dot"></div>
+            </div>
+            <div class="chat-messages" id="demoChatMessages">
+              <!-- messages inserted dynamically -->
+            </div>
+            <div class="chat-options" id="demoChatOptions"></div>
+            <div class="chat-input-row">
+              <input class="chat-input" placeholder="Type a message…" id="demoChatInput" />
+              <button class="chat-send" onclick="sendDemoText()">➤</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Screen 1: FTE > 30 → MQL Route -->
+      <div class="screen" id="demo-1a">
+        <div class="flow-label">Route: FTE &gt; 30 → MQL Queue</div>
+        <div class="route-split">
+          <div class="route-panel left">
+            <div class="route-tag normal">NORMAL MQL PROCESS</div>
+            <h3>You're in great hands ✌️</h3>
+            <p>Since your team is 30+ people, we'll connect you with a dedicated Gong AE who knows your segment.</p>
+            <ul class="route-list">
+              <li><span class="icon">📋</span>Your info has been submitted to our Revenue team</li>
+              <li><span class="icon">⚡</span>LeanData routes to AE by region & segment</li>
+              <li><span class="icon">📅</span>Expect a calendar invite within 24 hours</li>
+              <li><span class="icon">📩</span>Auto-enrolled into Engage nurture sequence</li>
+            </ul>
+            <button class="btn btn-secondary mt-16" onclick="resetDemo()">← Start over</button>
+          </div>
+          <div class="route-panel">
+            <div class="route-tag agent">WHAT HAPPENS NEXT</div>
+            <h3>Your self-guided demo</h3>
+            <p>While you wait, explore Gong's key features tailored to your answers.</p>
+            <ul class="route-list">
+              <li><span class="icon">🎯</span>Conversation Intelligence for Sales Leaders</li>
+              <li><span class="icon">📊</span>Pipeline visibility & deal risk signals</li>
+              <li><span class="icon">🧠</span>AI coaching for your reps</li>
+            </ul>
+            <button class="btn btn-primary mt-16" onclick="showSuccess('demo')">View self-guided demo →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Screen 1b: FTE ≤ 30 → Agent Route -->
+      <div class="screen" id="demo-1b">
+        <div class="flow-label">Route: FTE ≤ 30 → Agent Schedules</div>
+        <div class="page" style="padding:40px">
+          <div class="step-indicator" id="demoSteps">
+            <div class="step-item done"><div class="step-num">✓</div>Qualify</div>
+            <div class="step-connector done"></div>
+            <div class="step-item active"><div class="step-num">2</div>Schedule</div>
+            <div class="step-connector"></div>
+            <div class="step-item"><div class="step-num">3</div>Explore</div>
+          </div>
+          <h3 style="font-size:24px;font-weight:700;margin-bottom:8px;">You're all set! Pick a time. 🎉</h3>
+          <p style="color:var(--muted);margin-bottom:28px;font-size:14px;">Your Gong AE is ready to meet. Choose a slot that works for you.</p>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:480px">
+            <button class="btn btn-secondary" style="justify-content:flex-start;text-align:left;padding:14px 16px;" onclick="bookSlot('Tomorrow 9:00 AM')">
+              <span style="font-size:20px">📅</span>
+              <span><strong>Tomorrow</strong><br/><span style="color:var(--muted);font-size:12px">9:00 AM PT</span></span>
+            </button>
+            <button class="btn btn-secondary" style="justify-content:flex-start;text-align:left;padding:14px 16px;" onclick="bookSlot('Tomorrow 2:00 PM')">
+              <span style="font-size:20px">📅</span>
+              <span><strong>Tomorrow</strong><br/><span style="color:var(--muted);font-size:12px">2:00 PM PT</span></span>
+            </button>
+            <button class="btn btn-secondary" style="justify-content:flex-start;text-align:left;padding:14px 16px;" onclick="bookSlot('Wed 10:00 AM')">
+              <span style="font-size:20px">📅</span>
+              <span><strong>Wednesday</strong><br/><span style="color:var(--muted);font-size:12px">10:00 AM PT</span></span>
+            </button>
+            <button class="btn btn-secondary" style="justify-content:flex-start;text-align:left;padding:14px 16px;" onclick="bookSlot('Thu 3:00 PM')">
+              <span style="font-size:20px">📅</span>
+              <span><strong>Thursday</strong><br/><span style="color:var(--muted);font-size:12px">3:00 PM PT</span></span>
+            </button>
+          </div>
+          <p style="margin-top:24px;font-size:13px;color:var(--muted)">Or explore a <a href="#" style="color:var(--teal)" onclick="showSuccess('demo');return false;">self-guided product tour</a> while you wait.</p>
+        </div>
+      </div>
+
+      <!-- Screen 2: Demo Booked Success -->
+      <div class="screen" id="demo-success">
+        <div class="success-screen">
+          <div class="success-icon">✅</div>
+          <h2>Demo confirmed!</h2>
+          <p>Your meeting is locked in. We've also enrolled you in a personalized Engage sequence based on your answers.</p>
+          <div class="success-detail">
+            <div class="detail-row"><span class="label">Meeting time</span><span class="value" id="bookedSlot">Tomorrow 9:00 AM</span></div>
+            <div class="detail-row"><span class="label">AE assigned</span><span class="value">Sarah M. — SMB West</span></div>
+            <div class="detail-row"><span class="label">Self-guided demo</span><span class="value">Sent to your email ✓</span></div>
+            <div class="detail-row"><span class="label">Engage sequence</span><span class="value">Enrolled ✓</span></div>
+          </div>
+          <button class="btn btn-secondary" onclick="resetDemo()">← Try again</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ PURCHASE FLOW MODAL ═══════════ -->
+<div class="modal-overlay" id="purchaseModal">
+  <div class="browser">
+    <div class="browser-bar">
+      <div class="browser-dots">
+        <div class="browser-dot red"></div>
+        <div class="browser-dot yellow"></div>
+        <div class="browser-dot green"></div>
+      </div>
+      <div class="browser-url" id="purchaseUrl">gong.io/buy</div>
+      <button class="browser-close" onclick="closeFlow('purchase')">✕</button>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="purchaseProgress" style="width:10%;background:linear-gradient(90deg,var(--purple),#e040fb)"></div></div>
+    <div class="browser-content">
+
+      <!-- Screen P0: Self-Serve Landing -->
+      <div class="screen active" id="purchase-0">
+        <div class="flow-label">Flow: Direct Purchase</div>
+        <div class="purchase-page">
+          <div class="page-nav">
+            <div class="page-logo">g<span>ong</span></div>
+            <div class="flex-gap">
+              <button class="btn btn-secondary" style="font-size:13px;padding:8px 16px;">Sign In</button>
+              <button class="btn btn-purple" style="font-size:13px;padding:8px 16px;">Get Gong Now</button>
+            </div>
+          </div>
+          <div style="text-align:center;padding:20px 0 32px">
+            <h2 style="font-size:36px;font-weight:800;margin-bottom:12px">Get started with Gong today</h2>
+            <p style="color:var(--muted);font-size:16px;max-width:480px;margin:0 auto">Small teams (up to 30 seats) can purchase directly. Enter your work email to check eligibility.</p>
+          </div>
+          <div class="domain-check">
+            <h3>🔍 Check your domain</h3>
+            <p>Enter your work email and we'll verify if your company is eligible for self-serve purchase.</p>
+            <div class="domain-input-row">
+              <input class="domain-input" placeholder="you@yourcompany.com" id="domainInput" value="sarah@acmecorp.io" />
+              <button class="btn btn-purple" onclick="checkDomain()">Check →</button>
+            </div>
+            <p style="margin-top:12px;font-size:11px;color:var(--muted)">We'll verify your company size and existing customer status instantly.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Screen P1: Not a customer, eligible -->
+      <div class="screen" id="purchase-1">
+        <div class="flow-label">Domain Check: New Customer ✓ Eligible</div>
+        <div class="purchase-page">
+          <div class="step-indicator" style="max-width:600px;margin:0 auto 32px">
+            <div class="step-item done"><div class="step-num">✓</div>Verify</div>
+            <div class="step-connector done"></div>
+            <div class="step-item active"><div class="step-num">2</div>Configure</div>
+            <div class="step-connector"></div>
+            <div class="step-item"><div class="step-num">3</div>Price</div>
+            <div class="step-connector"></div>
+            <div class="step-item"><div class="step-num">4</div>Pay</div>
+          </div>
+
+          <div style="max-width:600px;margin:0 auto;position:relative">
+            <div style="background:rgba(61,214,140,0.08);border:1px solid rgba(61,214,140,0.3);border-radius:10px;padding:16px 20px;margin-bottom:24px;display:flex;align-items:center;gap:12px;">
+              <span style="font-size:24px">✅</span>
+              <div>
+                <div style="font-weight:700;font-size:14px">acmecorp.io — New customer, eligible!</div>
+                <div style="color:var(--muted);font-size:12px">No existing Gong account · Company verified: 18 FTEs → qualifies for self-serve</div>
+              </div>
+            </div>
+
+            <!-- Chat bubble for purchase flow -->
+            <div class="chat-bubble" style="position:relative;bottom:auto;right:auto;width:100%;margin-bottom:0" id="chatPurchase">
+              <div class="chat-header" style="background:linear-gradient(135deg,var(--purple),#e040fb)">
+                <div class="chat-avatar">🤖</div>
+                <div class="chat-header-text">
+                  <h4>Aria · Gong AI</h4>
+                  <p>Let's get you into Gong today!</p>
+                </div>
+                <div class="chat-status-dot"></div>
+              </div>
+              <div class="chat-messages" id="purchaseChatMessages"></div>
+              <div class="chat-options" id="purchaseChatOptions"></div>
+              <div class="chat-input-row">
+                <input class="chat-input" placeholder="Type a message…" id="purchaseChatInput" style="border-color:var(--purple)" />
+                <button class="chat-send" style="background:var(--purple)" onclick="sendPurchaseText()">➤</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Screen P2: Pricing Presentation -->
+      <div class="screen" id="purchase-2">
+        <div class="flow-label">Live Pricing Offer</div>
+        <div class="purchase-page">
+          <div class="step-indicator" style="max-width:600px;margin:0 auto 24px">
+            <div class="step-item done"><div class="step-num">✓</div>Verify</div>
+            <div class="step-connector done"></div>
+            <div class="step-item done"><div class="step-num">✓</div>Configure</div>
+            <div class="step-connector done"></div>
+            <div class="step-item active"><div class="step-num">3</div>Price</div>
+            <div class="step-connector"></div>
+            <div class="step-item"><div class="step-num">4</div>Pay</div>
+          </div>
+          <div style="max-width:600px;margin:0 auto">
+            <h3 style="font-size:22px;font-weight:700;margin-bottom:6px">Your custom quote 🎯</h3>
+            <p style="color:var(--muted);font-size:14px;margin-bottom:24px">Based on your selections: Gong · 5 licenses · 2,000 credits/mo</p>
+            <div class="pricing-grid">
+              <div class="pricing-card">
+                <h4>Starter</h4>
+                <div class="price">$85<span>/seat/mo</span></div>
+                <p>Conversation Intel + basic coaching</p>
+              </div>
+              <div class="pricing-card selected">
+                <div style="color:var(--teal);font-size:10px;font-weight:700;margin-bottom:6px;letter-spacing:1px">RECOMMENDED ⭐</div>
+                <h4>Growth</h4>
+                <div class="price">$120<span>/seat/mo</span></div>
+                <p>Full Intelligence + Engage + 2k credits</p>
+              </div>
+              <div class="pricing-card">
+                <h4>Business</h4>
+                <div class="price">$160<span>/seat/mo</span></div>
+                <p>Everything + advanced analytics + API</p>
+              </div>
+            </div>
+            <div style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:20px">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+                <span style="font-weight:700">Growth Plan · 5 seats</span>
+                <span style="color:var(--teal);font-weight:700;font-size:18px">$600/mo</span>
+              </div>
+              <div style="font-size:12px;color:var(--muted);line-height:1.8">
+                5 × $120 seat licences · 2,000 AI credits/mo included<br/>
+                Billed annually · Cancel anytime
+              </div>
+            </div>
+            <div class="flex-gap">
+              <button class="btn btn-purple" style="flex:1;justify-content:center" onclick="gotoPayment()">Continue to payment →</button>
+              <button class="btn btn-secondary" onclick="showScreen('purchase','1')">← Back</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Screen P3: Payment -->
+      <div class="screen" id="purchase-3">
+        <div class="flow-label">Collect Payment</div>
+        <div class="purchase-page">
+          <div class="step-indicator" style="max-width:600px;margin:0 auto 24px">
+            <div class="step-item done"><div class="step-num">✓</div>Verify</div>
+            <div class="step-connector done"></div>
+            <div class="step-item done"><div class="step-num">✓</div>Configure</div>
+            <div class="step-connector done"></div>
+            <div class="step-item done"><div class="step-num">✓</div>Price</div>
+            <div class="step-connector done"></div>
+            <div class="step-item active"><div class="step-num">4</div>Pay</div>
+          </div>
+          <div style="max-width:480px;margin:0 auto">
+            <h3 style="font-size:22px;font-weight:700;margin-bottom:20px">Secure checkout 🔒</h3>
+            <div style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:16px">
+              <div style="font-size:11px;color:var(--muted);margin-bottom:12px;font-weight:600;letter-spacing:0.5px">PAYMENT DETAILS</div>
+              <div style="margin-bottom:12px">
+                <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:5px">Card number</label>
+                <div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px 14px;font-size:14px;color:var(--muted)">•••• •••• •••• 4242</div>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                <div>
+                  <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:5px">Expiry</label>
+                  <div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px 14px;font-size:14px;color:var(--muted)">12/27</div>
+                </div>
+                <div>
+                  <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:5px">CVC</label>
+                  <div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px 14px;font-size:14px;color:var(--muted)">•••</div>
+                </div>
+              </div>
+            </div>
+            <div style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:16px 20px;margin-bottom:20px;display:flex;justify-content:space-between;align-items:center">
+              <div>
+                <div style="font-weight:700;font-size:14px">Growth Plan · 5 seats</div>
+                <div style="font-size:12px;color:var(--muted)">Billed annually</div>
+              </div>
+              <div style="color:var(--teal);font-weight:800;font-size:20px">$600<span style="font-size:12px;color:var(--muted);font-weight:400">/mo</span></div>
+            </div>
+            <button class="btn btn-purple" style="width:100%;justify-content:center;padding:14px" onclick="completePayment()">
+              🔒 Confirm & Activate Gong
+            </button>
+            <p style="text-align:center;font-size:11px;color:var(--muted);margin-top:12px">Secured by Stripe · 256-bit encryption</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Screen P4: Success — Gong Active -->
+      <div class="screen" id="purchase-4">
+        <div class="success-screen">
+          <div class="success-icon">🚀</div>
+          <h2>Gong is live! Welcome aboard.</h2>
+          <p>Your instance is being provisioned. You'll receive onboarding instructions and login credentials in the next few minutes.</p>
+          <div class="success-detail">
+            <div class="detail-row"><span class="label">Plan</span><span class="value">Growth · 5 seats</span></div>
+            <div class="detail-row"><span class="label">Company</span><span class="value">acmecorp.io</span></div>
+            <div class="detail-row"><span class="label">First charge</span><span class="value">$600 / month</span></div>
+            <div class="detail-row"><span class="label">Instance status</span><span class="value">Provisioning… ✨</span></div>
+            <div class="detail-row"><span class="label">Onboarding call</span><span class="value">Scheduled for Mon 10 AM</span></div>
+          </div>
+          <button class="btn btn-secondary" onclick="resetPurchase()">← Start over</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+// ─────────────────────────────────────────
+//  STATE
+// ─────────────────────────────────────────
+let demoStep = 0;
+let demoAnswers = {};
+let purchaseStep = 0;
+let purchaseAnswers = {};
+
+// ─────────────────────────────────────────
+//  OPEN / CLOSE
+// ─────────────────────────────────────────
+function openFlow(type) {
+  if (type === 'demo') {
+    document.getElementById('demoModal').classList.add('active');
+    resetDemo();
+  } else {
+    document.getElementById('purchaseModal').classList.add('active');
+    resetPurchase();
+  }
+}
+function closeFlow(type) {
+  document.getElementById(type + 'Modal').classList.remove('active');
+}
+document.querySelectorAll('.modal-overlay').forEach(el => {
+  el.addEventListener('click', e => { if (e.target === el) el.classList.remove('active'); });
+});
+
+// ─────────────────────────────────────────
+//  SCREEN SWITCHING
+// ─────────────────────────────────────────
+function showScreen(flow, id) {
+  document.querySelectorAll('#' + flow + 'Modal .screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(flow + '-' + id).classList.add('active');
+}
+
+// ─────────────────────────────────────────
+//  DEMO FLOW – chat logic
+// ─────────────────────────────────────────
+const demoScript = [
+  {
+    agent: "Hi! I'm Aria, your Gong guide. 👋 Let's make sure we set you up with the right experience. How many full-time employees (FTEs) does your company have?",
+    type: 'options',
+    options: ['1–10', '11–30', '31–100', '100+'],
+    key: 'fte'
+  },
+  {
+    agent: "Got it! What's your work email? I'll use it to personalize your demo.",
+    type: 'input',
+    placeholder: 'you@company.com',
+    key: 'email'
+  },
+  {
+    agent: "Which Gong product(s) are you most interested in?",
+    type: 'options',
+    options: ['Gong (Convo Intel)', 'Engage (Sequences)', 'Both', 'Not sure yet'],
+    key: 'products'
+  },
+  {
+    agent: "How many licenses do you need?",
+    type: 'options',
+    options: ['1–5', '6–15', '16–30', '31+'],
+    key: 'licenses'
+  },
+  {
+    agent: "And approximately how many AI credits per month? (Used for summaries, scorecards, etc.)",
+    type: 'options',
+    options: ['< 500', '500–2,000', '2,000–10,000', '10,000+'],
+    key: 'credits'
+  }
+];
+
+let demoChatStage = 0;
+
+function resetDemo() {
+  demoAnswers = {};
+  demoChatStage = 0;
+  showScreen('demo', '0');
+  setProgress('demo', 10);
+  document.getElementById('demoChatMessages').innerHTML = '';
+  document.getElementById('demoChatOptions').innerHTML = '';
+  setTimeout(() => runDemoChat(), 800);
+}
+
+function runDemoChat() {
+  if (demoChatStage >= demoScript.length) return;
+  const step = demoScript[demoChatStage];
+  showTyping('demoChatMessages', () => {
+    addMsg('demoChatMessages', step.agent, 'agent');
+    const optDiv = document.getElementById('demoChatOptions');
+    optDiv.innerHTML = '';
+    if (step.type === 'options') {
+      step.options.forEach(opt => {
+        const b = document.createElement('button');
+        b.className = 'chat-option';
+        b.textContent = opt;
+        b.onclick = () => pickDemoOption(opt, step.key);
+        optDiv.appendChild(b);
+      });
+      document.getElementById('demoChatInput').placeholder = 'Or type your answer…';
+    } else {
+      document.getElementById('demoChatInput').placeholder = step.placeholder || 'Type your answer…';
+      document.getElementById('demoChatInput').focus();
+    }
+  });
+}
+
+function pickDemoOption(val, key) {
+  demoAnswers[key] = val;
+  document.getElementById('demoChatOptions').innerHTML = '';
+  addMsg('demoChatMessages', val, 'user');
+  advanceDemoChat(key, val);
+}
+
+function sendDemoText() {
+  const inp = document.getElementById('demoChatInput');
+  const val = inp.value.trim();
+  if (!val) return;
+  const step = demoScript[demoChatStage];
+  demoAnswers[step.key] = val;
+  addMsg('demoChatMessages', val, 'user');
+  inp.value = '';
+  document.getElementById('demoChatOptions').innerHTML = '';
+  advanceDemoChat(step.key, val);
+}
+document.getElementById('demoChatInput').addEventListener('keydown', e => { if (e.key === 'Enter') sendDemoText(); });
+
+function advanceDemoChat(key, val) {
+  demoChatStage++;
+  setProgress('demo', 10 + demoChatStage * 16);
+
+  // FTE check after first question
+  if (key === 'fte') {
+    const big = val === '31–100' || val === '100+';
+    if (big) {
+      showTyping('demoChatMessages', () => {
+        addMsg('demoChatMessages', "Since your team is larger than 30, I'll connect you with a dedicated Gong AE. Let me pull up your routing options...", 'agent');
+        setTimeout(() => {
+          showScreen('demo', '1a');
+          setProgress('demo', 90);
+        }, 1400);
+      });
+      return;
+    }
+  }
+
+  // Last question answered → schedule
+  if (demoChatStage >= demoScript.length) {
+    showTyping('demoChatMessages', () => {
+      addMsg('demoChatMessages', `Perfect, ${demoAnswers.email || 'there'}! 🎉 You're all set to book your personalized demo. Let me show you available times.`, 'agent');
+      setTimeout(() => {
+        showScreen('demo', '1b');
+        setProgress('demo', 85);
+      }, 1400);
+    });
+    return;
+  }
+
+  setTimeout(() => runDemoChat(), 400);
+}
+
+function bookSlot(slot) {
+  document.getElementById('bookedSlot').textContent = slot;
+  showScreen('demo', 'success');
+  setProgress('demo', 100);
+}
+
+function showSuccess(flow) {
+  if (flow === 'demo') {
+    showScreen('demo', 'success');
+    setProgress('demo', 100);
+  }
+}
+
+// ─────────────────────────────────────────
+//  PURCHASE FLOW
+// ─────────────────────────────────────────
+const purchaseScript = [
+  {
+    agent: "Let's get you into Gong by the end of this chat! 🚀 Which Gong product(s) do you want to start with?",
+    type: 'options',
+    options: ['Gong (Convo Intel)', 'Engage (Sequences)', 'Both'],
+    key: 'products'
+  },
+  {
+    agent: "Great choice! How many user licenses do you need?",
+    type: 'options',
+    options: ['1–3 seats', '4–10 seats', '11–20 seats', '21–30 seats'],
+    key: 'licenses'
+  },
+  {
+    agent: "And how many AI credits per month? (Used for call summaries, scorecards, and AI emails)",
+    type: 'options',
+    options: ['< 500 credits', '500–2,000 credits', '2,000–5,000 credits', '5,000+ credits'],
+    key: 'credits'
+  }
+];
+
+let purchaseChatStage = 0;
+
+function resetPurchase() {
+  purchaseAnswers = {};
+  purchaseChatStage = 0;
+  showScreen('purchase', '0');
+  setProgress('purchase', 10);
+}
+
+function checkDomain() {
+  const email = document.getElementById('domainInput').value;
+  showScreen('purchase', '1');
+  setProgress('purchase', 25);
+  document.getElementById('purchaseChatMessages').innerHTML = '';
+  document.getElementById('purchaseChatOptions').innerHTML = '';
+  purchaseChatStage = 0;
+  setTimeout(() => runPurchaseChat(), 600);
+}
+
+function runPurchaseChat() {
+  if (purchaseChatStage >= purchaseScript.length) return;
+  const step = purchaseScript[purchaseChatStage];
+  showTyping('purchaseChatMessages', () => {
+    addMsg('purchaseChatMessages', step.agent, 'agent');
+    const optDiv = document.getElementById('purchaseChatOptions');
+    optDiv.innerHTML = '';
+    if (step.type === 'options') {
+      step.options.forEach(opt => {
+        const b = document.createElement('button');
+        b.className = 'chat-option';
+        b.textContent = opt;
+        b.style.borderColor = 'rgba(124,92,252,0.3)';
+        b.style.color = 'var(--purple)';
+        b.onmouseover = () => { b.style.background = 'var(--purple)'; b.style.color = '#fff'; };
+        b.onmouseout = () => { b.style.background = ''; b.style.color = 'var(--purple)'; };
+        b.onclick = () => pickPurchaseOption(opt, step.key);
+        optDiv.appendChild(b);
+      });
+    } else {
+      document.getElementById('purchaseChatInput').placeholder = step.placeholder || 'Type your answer…';
+      document.getElementById('purchaseChatInput').focus();
+    }
+  });
+}
+
+function pickPurchaseOption(val, key) {
+  purchaseAnswers[key] = val;
+  document.getElementById('purchaseChatOptions').innerHTML = '';
+  addMsg('purchaseChatMessages', val, 'user');
+  purchaseChatStage++;
+  setProgress('purchase', 25 + purchaseChatStage * 18);
+
+  if (purchaseChatStage >= purchaseScript.length) {
+    showTyping('purchaseChatMessages', () => {
+      addMsg('purchaseChatMessages', "Here's your custom quote based on your selections. I found the perfect plan for your team! 🎯", 'agent');
+      setTimeout(() => {
+        showScreen('purchase', '2');
+        setProgress('purchase', 80);
+      }, 1200);
+    });
+    return;
+  }
+
+  setTimeout(() => runPurchaseChat(), 400);
+}
+
+function sendPurchaseText() {
+  const inp = document.getElementById('purchaseChatInput');
+  const val = inp.value.trim();
+  if (!val) return;
+  const step = purchaseScript[purchaseChatStage];
+  purchaseAnswers[step.key] = val;
+  addMsg('purchaseChatMessages', val, 'user');
+  inp.value = '';
+  document.getElementById('purchaseChatOptions').innerHTML = '';
+  purchaseChatStage++;
+  if (purchaseChatStage >= purchaseScript.length) {
+    showScreen('purchase', '2');
+    setProgress('purchase', 80);
+  } else {
+    setTimeout(() => runPurchaseChat(), 400);
+  }
+}
+document.getElementById('purchaseChatInput').addEventListener('keydown', e => { if (e.key === 'Enter') sendPurchaseText(); });
+
+function gotoPayment() {
+  showScreen('purchase', '3');
+  setProgress('purchase', 90);
+}
+
+function completePayment() {
+  showScreen('purchase', '4');
+  setProgress('purchase', 100);
+}
+
+// ─────────────────────────────────────────
+//  HELPERS
+// ─────────────────────────────────────────
+function addMsg(containerId, text, who) {
+  const el = document.createElement('div');
+  el.className = 'chat-msg ' + who;
+  el.textContent = text;
+  document.getElementById(containerId).appendChild(el);
+  el.scrollIntoView({ behavior: 'smooth', block: 'end' });
+}
+
+function showTyping(containerId, cb) {
+  const el = document.createElement('div');
+  el.className = 'chat-typing';
+  el.innerHTML = '<div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div>';
+  document.getElementById(containerId).appendChild(el);
+  el.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  setTimeout(() => {
+    el.remove();
+    cb();
+  }, 900);
+}
+
+function setProgress(flow, pct) {
+  document.getElementById(flow + 'Progress').style.width = pct + '%';
+}
+</script>
+</body>
+</html>
